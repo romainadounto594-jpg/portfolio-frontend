@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus, Edit, Trash2, Eye, EyeOff, Loader2, Save, X, Upload } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function AdminTestimonialsPage() {
   const toast = useToast();
@@ -18,6 +19,8 @@ export default function AdminTestimonialsPage() {
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [testimonialToDelete, setTestimonialToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadTestimonials = useCallback(async () => {
     setLoading(true);
@@ -97,14 +100,19 @@ export default function AdminTestimonialsPage() {
     }
   };
 
-  const handleDelete = async (item) => {
-    if (!window.confirm(`Supprimer le témoignage de « ${item.client_name} » ?`)) return;
+  const handleDelete = async () => {
+    if (!testimonialToDelete) return;
+    setDeleting(true);
     try {
-      await api.delete(`/admin/testimonials/${item.id}`);
+      await api.delete(`/admin/testimonials/${testimonialToDelete.id}`);
+      setTestimonialToDelete(null);
       toast.success('Témoignage supprimé.');
       loadTestimonials();
     } catch {
+      setTestimonialToDelete(null);
       toast.error('Suppression impossible.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -273,8 +281,10 @@ export default function AdminTestimonialsPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(item)}
+                      onClick={() => setTestimonialToDelete(item)}
                       className="p-2 rounded-lg bg-[#242424] text-red-400 hover:bg-red-500/20"
+                      title="Supprimer"
+                      aria-label={`Supprimer le témoignage de ${item.client_name}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -286,6 +296,19 @@ export default function AdminTestimonialsPage() {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(testimonialToDelete)}
+        title="Supprimer ce témoignage ?"
+        description={
+          testimonialToDelete
+            ? `Le témoignage de « ${testimonialToDelete.client_name} » sera supprimé définitivement. Cette action est irréversible.`
+            : ''
+        }
+        isBusy={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setTestimonialToDelete(null)}
+      />
     </div>
   );
 }

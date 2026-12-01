@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus, Edit, Trash2, Loader2, Save, X } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function AdminCategoriesPage() {
   const toast = useToast();
@@ -10,6 +11,8 @@ export default function AdminCategoriesPage() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ name: '', description: '', display_order: 0 });
   const [submitting, setSubmitting] = useState(false);
+  const [categoryToDelete, setCategoryToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadCategories = useCallback(async () => {
     setLoading(true);
@@ -61,14 +64,19 @@ export default function AdminCategoriesPage() {
     }
   };
 
-  const handleDelete = async (cat) => {
-    if (!window.confirm(`Supprimer la catégorie « ${cat.name} » ?`)) return;
+  const handleDelete = async () => {
+    if (!categoryToDelete) return;
+    setDeleting(true);
     try {
-      await api.delete(`/admin/categories/${cat.id}`);
+      await api.delete(`/admin/categories/${categoryToDelete.id}`);
+      setCategoryToDelete(null);
       toast.success('Catégorie supprimée.');
       loadCategories();
     } catch (err) {
+      setCategoryToDelete(null);
       toast.error(err.response?.data?.message || 'Suppression impossible.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -181,9 +189,10 @@ export default function AdminCategoriesPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(cat)}
+                      onClick={() => setCategoryToDelete(cat)}
                       className="p-2 rounded-lg bg-[#242424] text-red-400 hover:bg-red-500/20"
                       title="Supprimer"
+                      aria-label={`Supprimer la catégorie ${cat.name}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -194,6 +203,19 @@ export default function AdminCategoriesPage() {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(categoryToDelete)}
+        title="Supprimer cette catégorie ?"
+        description={
+          categoryToDelete
+            ? `La catégorie « ${categoryToDelete.name} » sera supprimée définitivement. Cette action est irréversible.`
+            : ''
+        }
+        isBusy={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setCategoryToDelete(null)}
+      />
     </div>
   );
 }

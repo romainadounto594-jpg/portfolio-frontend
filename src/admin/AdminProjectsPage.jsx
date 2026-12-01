@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function AdminProjectsPage() {
   const toast = useToast();
@@ -22,6 +23,8 @@ export default function AdminProjectsPage() {
   const [categoryId, setCategoryId] = useState('');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [projectToDelete, setProjectToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadCategories = useCallback(async () => {
     try {
@@ -80,14 +83,19 @@ export default function AdminProjectsPage() {
     }
   };
 
-  const handleDelete = async (project) => {
-    if (!window.confirm(`Supprimer définitivement « ${project.title} » ?`)) return;
+  const handleDelete = async () => {
+    if (!projectToDelete) return;
+    setDeleting(true);
     try {
-      await api.delete(`/admin/projects/${project.id}`);
+      await api.delete(`/admin/projects/${projectToDelete.id}`);
+      setProjectToDelete(null);
       toast.success('Réalisation supprimée.');
       loadProjects();
     } catch {
+      setProjectToDelete(null);
       toast.error('Erreur lors de la suppression.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -217,9 +225,10 @@ export default function AdminProjectsPage() {
                         </Link>
                         <button
                           type="button"
-                          onClick={() => handleDelete(p)}
+                          onClick={() => setProjectToDelete(p)}
                           className="p-2 rounded-lg bg-[#242424] text-red-400 hover:bg-red-500/20 transition-colors"
                           title="Supprimer"
+                          aria-label={`Supprimer la réalisation ${p.title}`}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -252,6 +261,19 @@ export default function AdminProjectsPage() {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(projectToDelete)}
+        title="Supprimer cette réalisation ?"
+        description={
+          projectToDelete
+            ? `« ${projectToDelete.title} » sera supprimée définitivement du portfolio. Cette action est irréversible.`
+            : ''
+        }
+        isBusy={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setProjectToDelete(null)}
+      />
     </div>
   );
 }

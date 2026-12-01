@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Mail, MailOpen, Trash2, Search, Loader2 } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function AdminMessagesPage() {
   const toast = useToast();
@@ -10,6 +11,8 @@ export default function AdminMessagesPage() {
   const [status, setStatus] = useState('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [messageToDelete, setMessageToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadMessages = useCallback(async () => {
     setLoading(true);
@@ -58,15 +61,20 @@ export default function AdminMessagesPage() {
     }
   };
 
-  const handleDelete = async (msg) => {
-    if (!window.confirm('Supprimer ce message définitivement ?')) return;
+  const handleDelete = async () => {
+    if (!messageToDelete) return;
+    setDeleting(true);
     try {
-      await api.delete(`/admin/messages/${msg.id}`);
+      await api.delete(`/admin/messages/${messageToDelete.id}`);
       toast.success('Message supprimé.');
-      if (selected?.id === msg.id) setSelected(null);
+      if (selected?.id === messageToDelete.id) setSelected(null);
+      setMessageToDelete(null);
       loadMessages();
     } catch {
+      setMessageToDelete(null);
       toast.error('Suppression impossible.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -180,9 +188,10 @@ export default function AdminMessagesPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDelete(selected)}
+                    onClick={() => setMessageToDelete(selected)}
                     className="p-2 rounded-xl bg-[#242424] text-red-400 hover:bg-red-500/20"
                     title="Supprimer"
+                    aria-label={`Supprimer le message de ${selected.full_name}`}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -200,6 +209,19 @@ export default function AdminMessagesPage() {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(messageToDelete)}
+        title="Supprimer ce message ?"
+        description={
+          messageToDelete
+            ? `Le message de « ${messageToDelete.full_name} » sera supprimé définitivement. Cette action est irréversible.`
+            : ''
+        }
+        isBusy={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setMessageToDelete(null)}
+      />
     </div>
   );
 }
